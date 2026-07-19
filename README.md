@@ -28,6 +28,7 @@ pip install tweepy requests
 | Service | Cost | Where |
 |---------|------|-------|
 | X API (Basic) | $25/month | [developer.x.com](https://developer.x.com) |
+| Xquik (optional backend) | See plans | [xquik.com](https://xquik.com) |
 | OpenAI API | ~$0.50/day | [platform.openai.com](https://platform.openai.com) |
 | Telegram Bot | Free | Talk to [@BotFather](https://t.me/BotFather) |
 
@@ -40,10 +41,17 @@ export X_CONSUMER_SECRET="..."
 export X_ACCESS_TOKEN="..."
 export X_ACCESS_TOKEN_SECRET="..."
 
+# Optional: use Xquik instead of direct X API keys
+export X_POST_BACKEND="xquik"
+export XQUIK_API_KEY="..."
+export XQUIK_ACCOUNT="@your_handle"
+
 # Optional: Telegram notifications
 export TWEET_BOT_TOKEN="..."
 export TWEET_BOT_CHAT_ID="..."
 ```
+
+When `X_POST_BACKEND=xquik`, the script posts through Xquik and does not read the direct X API key variables.
 
 ### 4. Customize your persona
 
@@ -72,7 +80,7 @@ Add (5x daily at 8am, 11am, 2pm, 5pm, 9pm):
 
 ```
 Cron triggers → Pick random topic → GPT-5.1 generates tweet
-→ Check length (retry if >280) → Post via X API v2
+→ Check length (retry if >280) → Post via the selected backend
 → Log for dedup → Telegram notification
 ```
 
@@ -90,7 +98,7 @@ The code is ~200 lines. The real work is in the **prompt**:
 
 - Python 3.8+
 - [tweepy](https://github.com/tweepy/tweepy)
-- X API Basic plan ($25/month)
+- X API Basic plan ($25/month) or an Xquik API key
 - OpenAI API key (GPT-5.1)
 
 ## License
@@ -101,4 +109,7 @@ MIT
 
 - [Claude Code (OpenClaw)](https://github.com/anthropics/claude-code) — AI coding agent
 - [Tweepy](https://github.com/tweepy/tweepy) — Python X/Twitter API library
+- [Xquik](https://xquik.com): optional posting backend
 - [OpenAI GPT-5.1](https://platform.openai.com) — Tweet generation
+
+Xquik is an independent third-party service. Not affiliated with X Corp. "Twitter" and "X" are trademarks of X Corp.

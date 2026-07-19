@@ -23,10 +23,10 @@ import tweepy
 
 # --- Config (set these as environment variables) ---
 OPENAI_KEY = os.environ["OPENAI_API_KEY"]
-X_CONSUMER_KEY = os.environ["X_CONSUMER_KEY"]
-X_CONSUMER_SECRET = os.environ["X_CONSUMER_SECRET"]
-X_ACCESS_TOKEN = os.environ["X_ACCESS_TOKEN"]
-X_ACCESS_TOKEN_SECRET = os.environ["X_ACCESS_TOKEN_SECRET"]
+
+# Use "x-api" for direct Tweepy posting, or "xquik" for the Xquik REST API.
+X_POST_BACKEND = os.environ.get("X_POST_BACKEND", "x-api").strip().lower()
+XQUIK_API_BASE_URL = os.environ.get("XQUIK_API_BASE_URL", "https://xquik.com/api/v1").rstrip("/")
 
 # Optional: Telegram notifications
 TG_BOT_TOKEN = os.environ.get("TWEET_BOT_TOKEN", "")
@@ -111,7 +111,10 @@ def get_recent_tweets():
     """Read recently posted tweets to avoid repetition."""
     if not os.path.isdir(LOG_DIR):
         return ""
-    files = sorted(os.listdir(LOG_DIR), reverse=True)[:10]
+    files = sorted(
+        (name for name in os.listdir(LOG_DIR) if name.endswith(".json")),
+        reverse=True,
+    )[:10]
     tweets = []
     for f in files:
         with open(os.path.join(LOG_DIR, f)) as fh:
@@ -193,16 +196,59 @@ VARIETY (critical — never repeat the same format):
     return text
 
 
-def post_tweet(text):
+def require_env(name):
+    """Return a required environment variable with a clear error."""
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def post_tweet_with_x_api(text):
     """Post tweet via X API v2."""
     client = tweepy.Client(
-        consumer_key=X_CONSUMER_KEY,
-        consumer_secret=X_CONSUMER_SECRET,
-        access_token=X_ACCESS_TOKEN,
-        access_token_secret=X_ACCESS_TOKEN_SECRET,
+        consumer_key=require_env("X_CONSUMER_KEY"),
+        consumer_secret=require_env("X_CONSUMER_SECRET"),
+        access_token=require_env("X_ACCESS_TOKEN"),
+        access_token_secret=require_env("X_ACCESS_TOKEN_SECRET"),
     )
     resp = client.create_tweet(text=text)
     return resp.data["id"]
+
+
+def post_tweet_with_xquik(text):
+    """Post tweet via the Xquik REST API."""
+    resp = requests.post(
+        f"{XQUIK_API_BASE_URL}/x/tweets",
+        headers={
+            "Content-Type": "application/json",
+            "x-api-key": require_env("XQUIK_API_KEY"),
+        },
+        json={"account": require_env("XQUIK_ACCOUNT"), "text": text},
+        timeout=30,
+    )
+    if resp.status_code not in (200, 202):
+        raise RuntimeError(f"Xquik post failed ({resp.status_code}): {resp.text[:500]}")
+
+    data = resp.json()
+    tweet_id = data.get("tweetId")
+    if tweet_id:
+        return tweet_id
+
+    write_action_id = data.get("writeActionId")
+    if write_action_id:
+        return f"write-action:{write_action_id}"
+
+    raise RuntimeError("Xquik post response did not include tweetId or writeActionId")
+
+
+def post_tweet(text):
+    """Post tweet with the selected backend."""
+    if X_POST_BACKEND == "xquik":
+        return post_tweet_with_xquik(text)
+    if X_POST_BACKEND == "x-api":
+        return post_tweet_with_x_api(text)
+    raise RuntimeError(f"Unsupported X_POST_BACKEND: {X_POST_BACKEND}")
 
 
 def log_tweet(text, tweet_id):
@@ -219,13 +265,16 @@ def notify_telegram(text, tweet_id, status="success", error_msg=""):
         return
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     if status == "success":
-        url = f"https://x.com/i/status/{tweet_id}"
+        if str(tweet_id).startswith("write-action:"):
+            link = f"Write action: {str(tweet_id)[13:]}"
+        else:
+            link = f"Link: https://x.com/i/status/{tweet_id}"
         msg = (
             f"[Auto Tweet] Posted\n"
             f"{now}\n\n"
             f"{text}\n\n"
             f"({len(text)} chars)\n"
-            f"Link: {url}"
+            f"{link}"
         )
     else:
         msg = (

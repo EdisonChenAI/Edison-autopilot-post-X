@@ -32,6 +32,11 @@ export X_CONSUMER_SECRET="..."
 export X_ACCESS_TOKEN="..."
 export X_ACCESS_TOKEN_SECRET="..."
 
+# Optional: use Xquik instead of direct X API keys
+export X_POST_BACKEND="xquik"
+export XQUIK_API_KEY="..."
+export XQUIK_ACCOUNT="@your_handle"
+
 # Optional: Telegram notifications
 export TWEET_BOT_TOKEN="..."
 export TWEET_BOT_CHAT_ID="..."
@@ -60,8 +65,11 @@ crontab -e
 | Service | Cost | Where |
 |---------|------|-------|
 | X API (Basic) | $25/month | developer.x.com |
+| Xquik (optional backend) | See plans | xquik.com |
 | OpenAI API | ~$0.50/day | platform.openai.com |
 | Telegram Bot | Free | @BotFather on Telegram |
+
+When `X_POST_BACKEND=xquik`, the script uses Xquik and does not require the direct X API credentials.
 
 ## Prompt Engineering Tips
 
@@ -70,3 +78,5 @@ crontab -e
 3. **Never let AI make up numbers** — explicit "NEVER FABRICATE DATA" rule
 4. **Force variety** — require different formats, tones, and structures
 5. **Shorter is better** — target 140-220 chars, not 280
+
+Xquik is an independent third-party service. Not affiliated with X Corp. "Twitter" and "X" are trademarks of X Corp.
